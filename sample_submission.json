@@ -1,0 +1,11 @@
+{
+  "projectName": "Campus Meal Planner",
+  "description": "A platform that helps students plan affordable meals and reduce food waste.",
+  "problem": "Students struggle to plan low-cost meals and use groceries before they expire.",
+  "targetMarket": "University students",
+  "businessModel": "Freemium subscription with campus partnerships",
+  "technology": "Web application with recommendation engine",
+  "budget": "Initial student project budget: 500 USD",
+  "team": "Three student developers",
+  "submittedBy": "Student Name"
+}

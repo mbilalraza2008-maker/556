@@ -1,0 +1,339 @@
+{
+  "name": "SharkTank Project Review - 3 AI Agents + Discord + Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sharktank-review",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-start",
+      "name": "Project Submission Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "sharktank-review"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $json.body ?? $json;\\nconst project = {\\n  name: body.projectName ?? body.name ?? 'Untitled project',\\n  description: body.description ?? '',\\n  problem: body.problem ?? '',\\n  targetMarket: body.targetMarket ?? '',\\n  businessModel: body.businessModel ?? '',\\n  technology: body.technology ?? '',\\n  budget: body.budget ?? '',\\n  team: body.team ?? '',\\n  submittedBy: body.submittedBy ?? 'Anonymous'\\n};\\nif (!project.description && !project.problem) throw new Error('Please provide at least a project description or problem statement.');\\nreturn [{json: {project, submittedAt: new Date().toISOString()}}];"
+      },
+      "id": "normalize-submission",
+      "name": "Validate & Prepare Submission",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_OPENAI_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'gpt-4o-mini', temperature: 0.2, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You are the Funding Agent on a student SharkTank review panel. Evaluate business viability, customer demand, revenue model, costs, risks, and funding readiness. Return ONLY valid JSON with keys: agent, score (0-100 integer), verdict (FUND or DO_NOT_FUND), strengths (array of strings), risks (array of strings), recommendations (array of strings), summary (string). Be fair, evidence-based, and do not invent facts. If information is missing, state assumptions and lower the score.' }, { role: 'user', content: 'Review this project submission:\\\\n' + JSON.stringify($json.project) } ] } }}",
+        "options": {}
+      },
+      "id": "funding-agent",
+      "name": "Funding Agent (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_OPENAI_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'gpt-4o-mini', temperature: 0.2, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You are the Senior Engineer Agent on a student SharkTank review panel. Evaluate technical feasibility, architecture, implementation complexity, security, scalability, maintainability, and delivery risks. Return ONLY valid JSON with keys: agent, score (0-100 integer), verdict (FUND or DO_NOT_FUND), strengths (array of strings), risks (array of strings), recommendations (array of strings), summary (string). Be fair and evidence-based. Do not invent technical details; lower score when information is missing.' }, { role: 'user', content: 'Review this project submission:\\\\n' + JSON.stringify($json.project) } ] } }}",
+        "options": {}
+      },
+      "id": "engineering-agent",
+      "name": "Senior Engineer Agent (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer REPLACE_WITH_OPENAI_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { model: 'gpt-4o-mini', temperature: 0.2, response_format: { type: 'json_object' }, messages: [ { role: 'system', content: 'You are the Marketing Agent on a student SharkTank review panel. Evaluate target audience clarity, market size evidence, differentiation, positioning, customer acquisition, competition, and go-to-market plan. Return ONLY valid JSON with keys: agent, score (0-100 integer), verdict (FUND or DO_NOT_FUND), strengths (array of strings), risks (array of strings), recommendations (array of strings), summary (string). Be fair and evidence-based. Do not invent market facts; lower score when information is missing.' }, { role: 'user', content: 'Review this project submission:\\\\n' + JSON.stringify($json.project) } ] } }}",
+        "options": {}
+      },
+      "id": "marketing-agent",
+      "name": "Marketing Agent (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-funding-engineering",
+      "name": "Merge Funding + Engineering",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        780,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "merge-all-reviews",
+      "name": "Merge All Three Reviews",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const original = $('Validate & Prepare Submission').first().json;\\nconst items = $input.all();\\nconst parsed = items.map((item, i) => {\\n  const raw = item.json.choices?.[0]?.message?.content ?? item.json.message?.content ?? item.json;\\n  let review;\\n  try { review = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { throw new Error('An AI agent did not return valid JSON: ' + String(raw)); }\\n  const score = Math.max(0, Math.min(100, Math.round(Number(review.score) || 0)));\\n  return {...review, score};\\n});\\nconst average = Math.round(parsed.reduce((s, r) => s + r.score, 0) / Math.max(parsed.length, 1));\\nconst yesVotes = parsed.filter(r => String(r.verdict).toUpperCase() === 'FUND').length;\\nconst decision = (yesVotes >= 2 && average >= 65) ? 'FUND' : 'DO_NOT_FUND';\\nconst result = {\\n  project: original.project, submittedAt: original.submittedAt,\\n  reviews: parsed, averageScore: average, fundingVotes: yesVotes,\\n  finalDecision: decision,\\n  decisionReason: decision === 'FUND' ? 'At least two of three agents recommended funding and the average score is at least 65.' : 'The project did not meet the two-of-three funding vote and average-score threshold.'\\n};\\nconst lines = [`SHARKTANK PROJECT REVIEW`, `Project: ${result.project.name}`, `Submitted by: ${result.project.submittedBy}`, `Average score: ${average}/100`, `Funding votes: ${yesVotes}/3`, `FINAL DECISION: ${decision}`, '', ...parsed.map(r => `${r.agent}: ${r.score}/100 \u2014 ${r.verdict}\\nSummary: ${r.summary}\\nStrengths: ${(r.strengths || []).join('; ')}\\nRisks: ${(r.risks || []).join('; ')}\\nRecommendations: ${(r.recommendations || []).join('; ')}`), '', `Reason: ${result.decisionReason}`];\\nresult.reportText = lines.join('\\\\n');\\nreturn [{json: result}];"
+      },
+      "id": "final-panel-decision",
+      "name": "Calculate Scores & Final Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1230,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/botREPLACE_WITH_TELEGRAM_BOT_TOKEN/sendMessage",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { chat_id: 'REPLACE_WITH_TELEGRAM_CHAT_ID', text: $json.reportText } }}",
+        "options": {}
+      },
+      "id": "telegram-notify",
+      "name": "Send Result to Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        180
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "REPLACE_WITH_DISCORD_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { content: $json.reportText.substring(0, 1900) } }}",
+        "options": {}
+      },
+      "id": "discord-notify",
+      "name": "Send Result to Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1480,
+        420
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $('Calculate Scores & Final Decision').first().json }}",
+        "options": {}
+      },
+      "id": "respond-webhook",
+      "name": "Return Leaderboard Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1730,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Project Submission Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate & Prepare Submission",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Prepare Submission": {
+      "main": [
+        [
+          {
+            "node": "Funding Agent (AI)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Senior Engineer Agent (AI)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Marketing Agent (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Funding Agent (AI)": {
+      "main": [
+        [
+          {
+            "node": "Merge Funding + Engineering",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Senior Engineer Agent (AI)": {
+      "main": [
+        [
+          {
+            "node": "Merge Funding + Engineering",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Funding + Engineering": {
+      "main": [
+        [
+          {
+            "node": "Merge All Three Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marketing Agent (AI)": {
+      "main": [
+        [
+          {
+            "node": "Merge All Three Reviews",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge All Three Reviews": {
+      "main": [
+        [
+          {
+            "node": "Calculate Scores & Final Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Scores & Final Decision": {
+      "main": [
+        [
+          {
+            "node": "Send Result to Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Result to Discord",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Return Leaderboard Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
